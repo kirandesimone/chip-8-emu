@@ -28,12 +28,15 @@
 #define ARRAY_LEN(a) sizeof((a)) / sizeof((a)[0])
 
 #define MEMORY_SIZE KIBIBYTES(4)
-#define PROGRAM_BASE 0x200 // byte 512
 #define STACK_BASE 0xFFF
 #define STACK_END 0xFE0
+#define PROGRAM_BASE 0x200 // byte 512
 #define FONT_BASE 0x50
 #define FONT_END 0x9F
-#define CPU_CYCLES 1000000 / 60
+
+#define INSTRUCTION_SHIFT 8
+
+static unsigned char g_running {};
 
 constexpr unsigned char font[] = {
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -54,6 +57,12 @@ constexpr unsigned char font[] = {
     0xF0, 0x80, 0xF0, 0x80, 0x80  // F
 };
 
+constexpr float target_seconds_per_frame = 1 / 60.0f;
+constexpr int instructions_per_second {700};
+constexpr int target_instructions_per_frame {instructions_per_second / 60}; // game speed
+constexpr int graphics_buffer_height {64};
+constexpr int graphics_buffer_width {32};
+
 struct Chip8 {
     unsigned char memory[MEMORY_SIZE];
 
@@ -63,6 +72,9 @@ struct Chip8 {
     unsigned short i;  // index register
     unsigned short pc; // program counter
     unsigned short sp; // stack pointer
+
+    unsigned char keypad[16];
+    unsigned char graphics[graphics_buffer_height * graphics_buffer_width];
 
     // General Purpose Registers
     unsigned char V0;
@@ -83,15 +95,17 @@ struct Chip8 {
     unsigned char VF;
 };
 
-constexpr float target_seconds_per_frame = 1 / 60.0f;
-static unsigned char g_running {};
 
-static inline long long
-get_ticks()
+static unsigned short
+fetch_instruction(Chip8 &chip_8)
 {
-    LARGE_INTEGER ticks;
-    QueryPerformanceCounter(&ticks);
-    return ticks.QuadPart;
+    unsigned char byte1 = chip_8.memory[chip_8.pc++];
+    unsigned char byte2 = chip_8.memory[chip_8.pc++];
+
+    unsigned short instruction {byte1};
+    instruction = (instruction << INSTRUCTION_SHIFT) | byte2;
+
+    return instruction;
 }
 
 int main()
@@ -99,6 +113,7 @@ int main()
     LARGE_INTEGER perf_freq;
     QueryPerformanceFrequency(&perf_freq);
 
+    // TODO: need to init CHIP-8 with stuff still
     Chip8 chip_8 {};
     memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
 
@@ -107,7 +122,13 @@ int main()
         QueryPerformanceCounter(&last_counts);
 
         // code
+        int instruction_count {};
+        for (; instruction_count < target_instructions_per_frame; ++instruction_count) {
 
+        }
+
+        //chip_8.delay_timer--;
+        //chip_8.sound_timer--;
 
         LARGE_INTEGER end_counts;
         QueryPerformanceCounter(&end_counts);
