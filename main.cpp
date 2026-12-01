@@ -21,7 +21,6 @@
 // Windows Headers
 #include <memory.h>
 #include <Windows.h>
-#include <profileapi.h>
 
 #define KIBIBYTES(a) ((a) * 1024)
 #define ASSERT(expr) (expr) ? 0 : *(int *)0 = 0;
@@ -35,6 +34,12 @@
 #define FONT_END 0x9F
 
 #define INSTRUCTION_SHIFT 8
+#define CLS_RET 0x0
+#define JMP 0x1
+#define SET_REG 0x6
+#define ADD 0x7
+#define SET_I 0xA
+#define DRAW 0xD
 
 static unsigned char g_running {};
 
@@ -77,35 +82,63 @@ struct Chip8 {
     unsigned char graphics[graphics_buffer_height * graphics_buffer_width];
 
     // General Purpose Registers
-    unsigned char V0;
-    unsigned char V1;
-    unsigned char V2;
-    unsigned char V3;
-    unsigned char V4;
-    unsigned char V5;
-    unsigned char V6;
-    unsigned char V7;
-    unsigned char V8;
-    unsigned char V9;
-    unsigned char VA;
-    unsigned char VB;
-    unsigned char VC;
-    unsigned char VD;
-    unsigned char VE;
-    unsigned char VF;
+    unsigned char vregisters[16];
 };
 
 
-static unsigned short
+static inline unsigned short
 fetch_instruction(Chip8 &chip_8)
 {
-    unsigned char byte1 = chip_8.memory[chip_8.pc++];
-    unsigned char byte2 = chip_8.memory[chip_8.pc++];
-
-    unsigned short instruction {byte1};
-    instruction = (instruction << INSTRUCTION_SHIFT) | byte2;
+    unsigned short instruction = (chip_8.memory[chip_8.pc++] << INSTRUCTION_SHIFT)
+        | chip_8.memory[chip_8.pc++];
 
     return instruction;
+}
+
+static unsigned short
+decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
+{
+    unsigned char op = (instruction >> 12) & 0xF;
+    unsigned char reg1 = (instruction >> 8) & 0xF;
+    unsigned char imm4 = instruction & 0xF;
+    unsigned char imm8 = instruction & 0xFF;
+    unsigned short addr = instruction & 0xFFF;
+
+    switch (op)
+    {
+    case CLS_RET:
+    {
+        memset((void *)chip_8.graphics, 0, ARRAY_LEN(chip_8.graphics));
+    } break;
+    case JMP:
+    {
+        chip_8.pc = chip_8.memory[addr];
+    } break;
+    case SET_REG:
+    {
+        chip_8.vregisters[reg1] = imm8;
+    } break;
+    case ADD:
+    {
+        chip_8.vregisters[reg1] += imm8;
+    } break;
+    case SET_I:
+    {
+        chip_8.i = addr;
+    } break;
+    case DRAW:
+    {
+
+    } break;
+    default:
+        return 0;
+    }
+}
+
+static void
+execute_instruction()
+{
+
 }
 
 int main()
@@ -114,7 +147,9 @@ int main()
     QueryPerformanceFrequency(&perf_freq);
 
     // TODO: need to init CHIP-8 with stuff still
-    Chip8 chip_8 {};
+    Chip8 chip_8 {
+        .pc = PROGRAM_BASE,
+    };
     memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
 
     while (g_running) {
@@ -122,9 +157,13 @@ int main()
         QueryPerformanceCounter(&last_counts);
 
         // code
-        int instruction_count {};
-        for (; instruction_count < target_instructions_per_frame; ++instruction_count) {
 
+        for (int instruction_count {};
+            instruction_count < target_instructions_per_frame;
+            ++instruction_count)
+        {
+            unsigned short instruction = fetch_instruction(chip_8);
+            decode_exec_instruction(chip_8, instruction);
         }
 
         //chip_8.delay_timer--;
