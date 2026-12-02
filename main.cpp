@@ -41,7 +41,7 @@
 #define SET_I 0xA
 #define DRAW 0xD
 
-static unsigned char g_running {};
+static unsigned char g_running {1};
 
 constexpr unsigned char font[] = {
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -85,6 +85,19 @@ struct Chip8 {
     unsigned char vregisters[16];
 };
 
+static void
+read_rom(Chip8& chip_8, const char* rom_filename)
+{
+    HANDLE rom_handle = CreateFile(rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    unsigned long err = GetLastError();
+
+    LARGE_INTEGER file_size {};
+    GetFileSizeEx(rom_handle, &file_size);
+
+    unsigned long bytes_read {};
+    ReadFile(rom_handle, (void *)(chip_8.memory + PROGRAM_BASE),
+        (unsigned long)file_size.QuadPart, &bytes_read, NULL);
+}
 
 static inline unsigned short
 fetch_instruction(Chip8 &chip_8)
@@ -95,7 +108,7 @@ fetch_instruction(Chip8 &chip_8)
     return instruction;
 }
 
-static unsigned short
+static void
 decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
 {
     unsigned char op = (instruction >> 12) & 0xF;
@@ -128,17 +141,10 @@ decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
     } break;
     case DRAW:
     {
-
     } break;
     default:
-        return 0;
+        break;
     }
-}
-
-static void
-execute_instruction()
-{
-
 }
 
 int main()
@@ -151,6 +157,7 @@ int main()
         .pc = PROGRAM_BASE,
     };
     memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
+    read_rom(chip_8, "..\\IBM Logo.ch8");
 
     while (g_running) {
         LARGE_INTEGER last_counts;
