@@ -34,12 +34,12 @@
 #define FONT_END 0x9F
 
 #define INSTRUCTION_SHIFT 8
-#define CLS_RET 0x0
-#define JMP 0x1
-#define SET_REG 0x6
-#define ADD 0x7
-#define SET_I 0xA
-#define DRAW 0xD
+#define CLS_RET 0x00
+#define JMP 0x01
+#define SET_REG 0x06
+#define ADD 0x07
+#define SET_I 0x0A
+#define DRAW 0x0D
 
 static unsigned char g_running {1};
 
@@ -86,7 +86,7 @@ struct Chip8 {
 };
 
 static void
-read_rom(Chip8& chip_8, const char* rom_filename)
+read_rom(Chip8* chip_8, const char* rom_filename)
 {
     HANDLE rom_handle = CreateFile(rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     unsigned long err = GetLastError();
@@ -95,8 +95,22 @@ read_rom(Chip8& chip_8, const char* rom_filename)
     GetFileSizeEx(rom_handle, &file_size);
 
     unsigned long bytes_read {};
-    ReadFile(rom_handle, (void *)(chip_8.memory + PROGRAM_BASE),
+    ReadFile(rom_handle, (void *)(chip_8->memory + PROGRAM_BASE),
         (unsigned long)file_size.QuadPart, &bytes_read, NULL);
+}
+
+static void
+draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
+{
+    unsigned char x = chip_8.vregisters[vx] % graphics_buffer_width;
+    unsigned char y = chip_8.vregisters[vy] % graphics_buffer_height;
+    chip_8.vregisters[15] = 0; // set VF to 0
+
+    for (unsigned char row {}; row < n; ++row) {
+        unsigned char sprite = chip_8.memory[chip_8.i];
+        for (; sprite; sprite >>= 1) {
+        }
+    }
 }
 
 static inline unsigned short
@@ -111,8 +125,9 @@ fetch_instruction(Chip8 &chip_8)
 static void
 decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
 {
-    unsigned char op = (instruction >> 12) & 0xF;
+    unsigned short op = (instruction >> 12) & 0xF;
     unsigned char reg1 = (instruction >> 8) & 0xF;
+    unsigned char reg2 = (instruction >> 4) & 0xF;
     unsigned char imm4 = instruction & 0xF;
     unsigned char imm8 = instruction & 0xFF;
     unsigned short addr = instruction & 0xFFF;
@@ -121,11 +136,11 @@ decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
     {
     case CLS_RET:
     {
-        memset((void *)chip_8.graphics, 0, ARRAY_LEN(chip_8.graphics));
+        memset((void *)chip_8.graphics, 0, sizeof(chip_8.graphics));
     } break;
     case JMP:
     {
-        chip_8.pc = chip_8.memory[addr];
+        chip_8.pc = addr;
     } break;
     case SET_REG:
     {
@@ -140,8 +155,8 @@ decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
         chip_8.i = addr;
     } break;
     case DRAW:
-    {
-    } break;
+        draw_graphics(chip_8, reg1, reg2, imm4);
+        break;
     default:
         break;
     }
@@ -157,7 +172,7 @@ int main()
         .pc = PROGRAM_BASE,
     };
     memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
-    read_rom(chip_8, "..\\IBM Logo.ch8");
+    read_rom(&chip_8, "..\\IBM Logo.ch8");
 
     while (g_running) {
         LARGE_INTEGER last_counts;
