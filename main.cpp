@@ -18,9 +18,11 @@
  * 0x000 |_____________ |
  ************************************/
 
-// Windows Headers
-#include <memory.h>
-#include <Windows.h>
+#ifdef _WIN32
+#include "platform_win32.cpp"
+#elif __linux__
+#include "platform_linux.cpp"
+#endif
 
 #define KIBIBYTES(a) ((a) * 1024)
 #define ASSERT(expr) (expr) ? 0 : *(int *)0 = 0;
@@ -69,6 +71,9 @@ constexpr int graphics_buffer_height {64};
 constexpr int graphics_buffer_width {32};
 
 struct Chip8 {
+    unsigned long long perf_freq;
+    unsigned long long perf_clock;
+
     unsigned char memory[MEMORY_SIZE];
 
     unsigned char delay_timer; // time register 1
@@ -85,19 +90,6 @@ struct Chip8 {
     unsigned char vregisters[16];
 };
 
-static void
-read_rom(Chip8* chip_8, const char* rom_filename)
-{
-    HANDLE rom_handle = CreateFile(rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    unsigned long err = GetLastError();
-
-    LARGE_INTEGER file_size {};
-    GetFileSizeEx(rom_handle, &file_size);
-
-    unsigned long bytes_read {};
-    ReadFile(rom_handle, (void *)(chip_8->memory + PROGRAM_BASE),
-        (unsigned long)file_size.QuadPart, &bytes_read, NULL);
-}
 
 static void
 draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
@@ -164,20 +156,18 @@ decode_exec_instruction(Chip8 &chip_8, unsigned short instruction)
 
 int main()
 {
-    LARGE_INTEGER perf_freq;
-    QueryPerformanceFrequency(&perf_freq);
 
     // TODO: need to init CHIP-8 with stuff still
     Chip8 chip_8 {
         .pc = PROGRAM_BASE,
     };
     memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
-    read_rom(&chip_8, "..\\IBM Logo.ch8");
+
+#ifdef _WIN32
+    win32_read_rom(&chip_8, "..\\IBM Logo.ch8");
+#endif
 
     while (g_running) {
-        LARGE_INTEGER last_counts;
-        QueryPerformanceCounter(&last_counts);
-
         // code
 
         for (int instruction_count {};
@@ -191,17 +181,6 @@ int main()
         //chip_8.delay_timer--;
         //chip_8.sound_timer--;
 
-        LARGE_INTEGER end_counts;
-        QueryPerformanceCounter(&end_counts);
-
-        long long elapsed_counts = end_counts.QuadPart - last_counts.QuadPart;
-        float elapsed_seconds = ((float)elapsed_counts) / perf_freq.QuadPart;
-
-        while (elapsed_seconds < target_seconds_per_frame) {
-            QueryPerformanceCounter(&end_counts);
-            elapsed_counts = end_counts.QuadPart - last_counts.QuadPart;
-            elapsed_seconds = ((float)elapsed_counts) / perf_freq.QuadPart;
-        }
     }
 
     return 0;
