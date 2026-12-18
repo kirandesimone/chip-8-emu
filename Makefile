@@ -1,4 +1,5 @@
-CFLAGS:=-std=c++23 -Wall -Wextra -Werror -pedantic-erorrs
+CFLAGS:=-std=c++23 -Wall -Wextra -Werror -pedantic-errors
+LDFLAGS:=
 
-run: main.cpp
-	gcc++ CFLAGS main.cpp -o main
+run: platform_linux.cpp
+	g++ $(CFLAGS) platform_linux.cpp -o chip8_linux_x64 $(LDFLAGS)

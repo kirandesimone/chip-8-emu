@@ -1,6 +1,5 @@
 #include "chip8.h"
 
-
 static void
 draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
 {

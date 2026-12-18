@@ -1,5 +1,9 @@
+
+#include "chip8.h"
+
 #include <memory.h>
 #include <Windows.h>
+
 
 LARGE_INTEGER perf_freq;
 QueryPerformanceFrequency(&perf_freq);
