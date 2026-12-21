@@ -18,10 +18,9 @@
  ************************************/
 
 #include <memory.h>
+#include <cstdint>
 
-#define KIBIBYTES(a) ((a) * 1024)
-#define ASSERT(expr) (expr) ? 0 : *(int *)0 = 0;
-#define ARRAY_LEN(a) sizeof((a)) / sizeof((a)[0])
+#include "common.h"
 
 #define MEMORY_SIZE KIBIBYTES(4)
 #define STACK_BASE 0xFFF
@@ -29,6 +28,9 @@
 #define PROGRAM_BASE 0x200 // byte 512
 #define FONT_BASE 0x50
 #define FONT_END 0x9F
+
+// REGISTERS
+#define VF 15
 
 #define INSTRUCTION_SHIFT 8
 #define CLS_RET 0x00
@@ -64,26 +66,26 @@ constexpr int graphics_buffer_height {64};
 constexpr int graphics_buffer_width {32};
 
 struct Chip8 {
-    unsigned long long perf_freq;
-    unsigned long long perf_clock;
+    unsigned long long perf_freq {};
+    unsigned long long perf_clock {};
 
-    unsigned char memory[MEMORY_SIZE];
+    unsigned char memory[MEMORY_SIZE] {};
 
-    unsigned char delay_timer; // time register 1
-    unsigned char sound_timer; // time register 2
+    unsigned char delay_timer {}; // time register 1
+    unsigned char sound_timer {}; // time register 2
 
-    unsigned short i;  // index register
-    unsigned short pc; // program counter
-    unsigned short sp; // stack pointer
+    unsigned short i {};  // index register
+    unsigned short pc {}; // program counter
+    unsigned short sp {}; // stack pointer
 
-    unsigned char keypad[16];
-    unsigned char graphics[graphics_buffer_height * graphics_buffer_width];
+    unsigned char keypad[16] {};
+    unsigned char graphics[graphics_buffer_height * graphics_buffer_width] {};
 
     // General Purpose Registers
-    unsigned char vregisters[16];
+    unsigned char vregisters[16] {};
 };
 
-static inline unsigned short fetch_instruction(Chip8 &chip_8);
+static inline uint16_t fetch_instruction(Chip8 &chip_8);
 
 static void draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n);
 static void decode_exec_instruction(Chip8& chip_8, unsigned short instruction);
