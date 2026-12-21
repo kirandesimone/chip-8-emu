@@ -1,13 +1,13 @@
-#include "wayland-client.h"
+#include "waysmith_client.h"
 
 static int
 wayland_display_connect()
 {
-    char* xdg_runtime_dir = getenv("XDG_RUNTIME_DIR"); 
+    char* xdg_runtime_dir = getenv("XDG_RUNTIME_DIR");
     if (xdg_runtime_dir == NULL) {
         return -1;
     }
-    
+
     size_t xdg_runtime_dir_len = strlen(xdg_runtime_dir);
     struct sockaddr_un unix_addr = {.sun_family = AF_UNIX};
 

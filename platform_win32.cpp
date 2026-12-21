@@ -5,8 +5,6 @@
 #include <Windows.h>
 
 
-LARGE_INTEGER perf_freq;
-QueryPerformanceFrequency(&perf_freq);
 
 static void
 win32_read_rom(Chip8* chip_8, const char* rom_filename)
@@ -43,4 +41,10 @@ win32_end_perf_clock()
         elapsed_seconds = ((float)elapsed_counts) / perf_freq.QuadPart;
     }
 
+}
+
+int WINAPI
+WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR lpCmdLine)
+{
+   return 0;
 }
