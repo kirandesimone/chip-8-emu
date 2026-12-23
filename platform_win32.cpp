@@ -1,8 +1,9 @@
-
 #include "chip8.h"
 
 #include <memory.h>
 #include <Windows.h>
+
+static bool g_running {true};
 
 struct Win32PerfClock {
     LARGE_INTEGER perf_freq {};
@@ -52,10 +53,42 @@ win32_read_rom(Chip8* chip_8, const char* rom_filename)
         (unsigned long)file_size.QuadPart, &bytes_read, NULL);
 }
 
+static void
+win32_size_bitmap()
+{
+
+}
+
 LRESULT CALLBACK
 win32_window_proc(HWND window_handle, UINT msg_code, WPARAM wparam, LPARAM lparam)
 {
-    return 0;
+    LRESULT res {};
+
+    switch (msg_code)
+    {
+    case WM_SIZE:
+    {
+    } break;
+    case WM_CLOSE:
+    {
+        g_running = false;
+    }
+    case WM_PAINT:
+    {
+        PAINTSTRUCT ps {};
+        HDC device_context = BeginPaint(window_handle, &ps);
+        uint32_t update_width = ps.rcPaint.right - ps.rcPaint.left;
+        uint32_t update_height = ps.rcPaint.bottom - ps.rcPaint.top;
+        FillRect(device_context, &ps.rcPaint, (HBRUSH)(COLOR_BACKGROUND + 1));
+        EndPaint(window_handle, &ps);
+    } break;
+    default:
+    {
+        res = DefWindowProc(window_handle, msg_code, wparam, lparam);
+    }
+    }
+
+    return res;
 }
 
 int WINAPI
@@ -64,11 +97,54 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
     Win32PerfClock clock {};
     win32_perf_clock_init(clock);
 
+    const char window_class_name[] = "Chip-8 Window";
+
     WNDCLASS window_class {};
-    window_class.lpszClassName = "Chip-8";
+    window_class.lpszClassName = window_class_name;
     window_class.hInstance = hinstance;
     window_class.lpfnWndProc = win32_window_proc;
     window_class.style = CS_OWNDC | CS_HREDRAW | CS_VREDRAW;
+
+    ATOM window_id = RegisterClass(&window_class);
+    if (window_id == 0) {
+        return 1; // crash
+    }
+
+    HWND window_handle = CreateWindowEx(
+        0, window_class_name,
+        "Chip-8", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        CW_USEDEFAULT, CW_USEDEFAULT,
+        CW_USEDEFAULT, CW_USEDEFAULT,
+        NULL, NULL,
+        hinstance, NULL
+    );
+
+    if (window_handle == NULL) {
+        return 1;
+    }
+
+    while (g_running) {
+        // set up chip-8 stuff
+
+        MSG msg {};
+        while (PeekMessageA(&msg, window_handle, 0, 0, PM_REMOVE)) {
+            switch (msg.message)
+            {
+            case WM_QUIT:
+            {
+                g_running = false;
+            } break;
+            default:
+            {
+                TranslateMessage(&msg);
+                DispatchMessage(&msg);
+            }
+            }
+
+        }
+
+
+    }
 
     return 0;
 }
