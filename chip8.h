@@ -85,13 +85,8 @@ struct Chip8 {
     unsigned char vregisters[16] {};
 };
 
-static inline uint16_t fetch_instruction(Chip8 &chip_8);
+static inline uint16_t fetchInstruction(Chip8 &chip_8);
 
-static void draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n);
-static void decode_exec_instruction(Chip8& chip_8, unsigned short instruction);
-static void chip8_init(Chip8& chip8);
-
-
-
-
-
+static void drawGraphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n);
+static void decodeExecInstruction(Chip8& chip_8, unsigned short instruction);
+static void chip8Init(Chip8& chip8);

@@ -37,11 +37,9 @@ static constexpr uint32_t color_channels            = 4;
 
 static constexpr uint32_t wayland_display_object_id {1};
 
+// power of 4??
 static inline std::size_t
-alignup_4(std::size_t n)
-{
-    return (n + 3) & -4; 
-}
+alignup_4(std::size_t n) { return (n + 3) & -4;}
 
 static int wayland_display_connect();
 

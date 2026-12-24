@@ -1,7 +1,7 @@
 #include "chip8.h"
 
 static void
-draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
+drawGraphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
 {
     unsigned char x = chip_8.vregisters[vx] % graphics_buffer_width;
     unsigned char y = chip_8.vregisters[vy] % graphics_buffer_height;
@@ -20,7 +20,7 @@ draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n
             else {
                 chip_8.graphics[buffer_pixel_position] = 1;
             }
-            
+
             x += 1;
             if (x >= graphics_buffer_width) break;
         }
@@ -31,7 +31,7 @@ draw_graphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n
 }
 
 static inline uint16_t
-fetch_instruction(Chip8& chip_8)
+fetchInstruction(Chip8& chip_8)
 {
     unsigned short instruction = chip_8.memory[chip_8.pc++] << INSTRUCTION_SHIFT;
     instruction |= chip_8.memory[chip_8.pc++];
@@ -40,7 +40,7 @@ fetch_instruction(Chip8& chip_8)
 }
 
 static void
-decode_exec_instruction(Chip8& chip_8, unsigned short instruction)
+decodeExecInstruction(Chip8& chip_8, unsigned short instruction)
 {
     // should add constants for each shift number
     unsigned short op = (instruction >> 12) & 0xF;
@@ -73,15 +73,16 @@ decode_exec_instruction(Chip8& chip_8, unsigned short instruction)
         chip_8.i = addr;
     } break;
     case DRAW:
-        draw_graphics(chip_8, reg1, reg2, imm4);
-        break;
+    {
+        drawGraphics(chip_8, reg1, reg2, imm4);
+    } break;
     default:
         break;
     }
 }
 
 static void
-chip8_init(Chip8& chip_8)
+chip8Init(Chip8& chip_8)
 {
     // TODO: need to init CHIP-8 with stuff still
     chip_8.pc = PROGRAM_BASE;

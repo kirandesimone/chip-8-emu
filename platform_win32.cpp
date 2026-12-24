@@ -12,19 +12,19 @@ struct Win32PerfClock {
 };
 
 static inline void
-win32_perf_clock_init(Win32PerfClock& clock)
+win32PerfClockInit(Win32PerfClock& clock)
 {
     QueryPerformanceFrequency(&clock.perf_freq);
 }
 
 static inline void
-win32_perf_clock_start(Win32PerfClock& clock)
+win32PerfClockStart(Win32PerfClock& clock)
 {
     QueryPerformanceCounter(&clock.start_ticks);
 }
 
 static void
-win32_perf_clock_end(Win32PerfClock& clock)
+win32PerfClockEnd(Win32PerfClock& clock)
 {
     QueryPerformanceCounter(&clock.last_ticks);
 
@@ -40,7 +40,7 @@ win32_perf_clock_end(Win32PerfClock& clock)
 }
 
 static void
-win32_read_rom(Chip8* chip_8, const char* rom_filename)
+win32ReadRom(Chip8* chip_8, const char* rom_filename)
 {
     HANDLE rom_handle = CreateFile(rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     unsigned long err = GetLastError();
@@ -53,14 +53,26 @@ win32_read_rom(Chip8* chip_8, const char* rom_filename)
         (unsigned long)file_size.QuadPart, &bytes_read, NULL);
 }
 
+struct Win32Buffer {
+    BITMAPINFO bitmap;
+};
+
 static void
-win32_size_bitmap()
+win32ResizeBitmapBuffer(uint32_t width, uint32_t height)
 {
+    BITMAPINFO bitmap_info {};
+    bitmap_info.bmiHeader.biWidth = width;
+    bitmap_info.bmiHeader.biHeight = -height;
+    bitmap_info.bmiHeader.biPlanes = 1;
+    bitmap_info.bmiHeader.biBitCount = 8;
+    bitmap_info.bmiHeader.biCompression = BI_RGB;
+
+    bitmap_info.bmiHeader.biSize = sizeof(bitmap_info.bmiHeader);
 
 }
 
 LRESULT CALLBACK
-win32_window_proc(HWND window_handle, UINT msg_code, WPARAM wparam, LPARAM lparam)
+win32WindowProc(HWND window_handle, UINT msg_code, WPARAM wparam, LPARAM lparam)
 {
     LRESULT res {};
 
@@ -95,14 +107,14 @@ int WINAPI
 WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncmd_show)
 {
     Win32PerfClock clock {};
-    win32_perf_clock_init(clock);
+    win32PerfClockInit(clock);
 
     const char window_class_name[] = "Chip-8 Window";
 
     WNDCLASS window_class {};
     window_class.lpszClassName = window_class_name;
     window_class.hInstance = hinstance;
-    window_class.lpfnWndProc = win32_window_proc;
+    window_class.lpfnWndProc = win32WindowProc;
     window_class.style = CS_OWNDC | CS_HREDRAW | CS_VREDRAW;
 
     ATOM window_id = RegisterClass(&window_class);
