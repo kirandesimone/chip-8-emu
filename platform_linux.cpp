@@ -1,4 +1,4 @@
-
+#include "waysmith_client.cpp"
 #include "chip8.cpp"
 
 #include <cstring>
@@ -6,11 +6,7 @@
 #include <ctime>
 #include <cstdint>
 
-static unsigned char g_running {1};
-
-
-
-
+static unsigned char g_running = 1;
 
 /*
 void
@@ -19,18 +15,20 @@ read_file(const char* filename, char* buffer)
 
 }
 */
+
 inline uint64_t
 timespec_to_msec(const timespec* tc)
 {
     return tc->tv_sec * 1000;
 }
 
-
 int
 main()
 {
+    [[maybe_unused]] int wayland_sock_fd = openWaylandSocket();
+
     Chip8 chip_8 {};
-    chip8_init(chip_8);
+    chip8Init(chip_8);
 
     timespec time_start {};
     timespec time_end {};
@@ -42,8 +40,8 @@ main()
             instruction_count < target_instructions_per_frame;
             ++instruction_count)
         {
-            unsigned short instruction = fetch_instruction(chip_8);
-            decode_exec_instruction(chip_8, instruction);
+            unsigned short instruction = fetchInstruction(chip_8);
+            decodeExecInstruction(chip_8, instruction);
         }
 
         //chip_8.delay_timer--;

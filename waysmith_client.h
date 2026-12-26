@@ -35,12 +35,25 @@ static constexpr uint32_t wayland_format_xrgb8888   = 1;
 static constexpr uint32_t wayland_header_size_bytes = 8;
 static constexpr uint32_t color_channels            = 4;
 
-static constexpr uint32_t wayland_display_object_id {1};
+static constexpr uint32_t wayland_display_object_id = 1;
 
-// power of 4??
-static inline std::size_t
-alignup_4(std::size_t n) { return (n + 3) & -4;}
+// option 1 is fixed sized structs == doesn't work well with all messages
+// option 2 is byte buffer == good message agnostic
+struct WaylandMessageHeader {
+    uint32_t id {};
+    uint16_t opcode {};
+    uint16_t total_size {};
+};
 
-static int wayland_display_connect();
+static unsigned char* composeWaylandMessage(uint32_t object_id, uint16_t opcode);
+static void freeWaylandMessage(unsigned char* buf, size_t buf_len);
+static void writeToWaylandMessageBuf(unsigned char* buf, const char* msg, uint16_t msg_len);
+
+static int openWaylandSocket();
+static uint32_t getWaylandRegistry(int fd);
+
+// multiple of 4 bytes??
+static inline size_t 
+alignup_4(size_t n) { return (n + 3) & -4;}
 
 #endif // WAYLAND_CLIENT_H
