@@ -1,6 +1,6 @@
 #include "waysmith_client.h"
 
-static uint32_t current_new_object_id = 1;
+static uint32_t g_current_new_object_id = 1;
 
 // first heap alloc here. should do alloc all mem for program somewhere else
 // so we don't have to realloc all the time when writing the the message buf
@@ -16,12 +16,21 @@ composeWaylandMessage(uint32_t object_id, uint16_t opcode)
 }
 
 static void
-freeWaylandMessage(unsigned char* buf){}
+freeWaylandMessage(unsigned char* buf)
+{
 
-static void
+}
+
+static unsigned char *
 writeToWaylandMessageBuf(unsigned char* buf, const char* msg, uint16_t msg_len)
 {
     WaylandMessageHeader* hdr = (WaylandMessageHeader*)buf - 1; 
+    size_t aligned_msg_len = alignup_4(msg_len);
+    hdr = (WaylandMessageHeader*)realloc(hdr, hdr->total_size + aligned_msg_len);
+    memcpy(hdr + msg_len, msg, aligned_msg_len);
+    hdr->total_size += aligned_msg_len;
+    
+    return (unsigned char*)(hdr + 1);
 }
 
 // Returns socket fd
@@ -71,4 +80,7 @@ openWaylandSocket()
 static uint32_t
 getWaylandRegistry(int fd)
 {
+    unsigned char* buf = composeWaylandMessage(wayland_display_object_id, wayland_wl_display_get_registry_opcode);
+
+
 }

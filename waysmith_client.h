@@ -46,8 +46,8 @@ struct WaylandMessageHeader {
 };
 
 static unsigned char* composeWaylandMessage(uint32_t object_id, uint16_t opcode);
+static unsigned char* writeToWaylandMessageBuf(unsigned char* buf, const char* msg, uint16_t msg_len);
 static void freeWaylandMessage(unsigned char* buf, size_t buf_len);
-static void writeToWaylandMessageBuf(unsigned char* buf, const char* msg, uint16_t msg_len);
 
 static int openWaylandSocket();
 static uint32_t getWaylandRegistry(int fd);
