@@ -2,6 +2,7 @@
 
 #include <memory.h>
 #include <Windows.h>
+#include <wingdi.h>
 
 static bool g_running {true};
 
@@ -23,6 +24,7 @@ win32PerfClockStart(Win32PerfClock& clock)
     QueryPerformanceCounter(&clock.start_ticks);
 }
 
+// could change the args to include what time interval we want to end on. (target_seconds_per_frame)
 static void
 win32PerfClockEnd(Win32PerfClock& clock)
 {
@@ -36,7 +38,6 @@ win32PerfClockEnd(Win32PerfClock& clock)
         elapsed_ticks = clock.last_ticks.QuadPart - clock.start_ticks.QuadPart;
         elapsed_seconds = ((float)elapsed_ticks) / clock.perf_freq.QuadPart;
     }
-
 }
 
 static void
@@ -53,22 +54,35 @@ win32ReadRom(Chip8* chip_8, const char* rom_filename)
         (unsigned long)file_size.QuadPart, &bytes_read, NULL);
 }
 
-struct Win32Buffer {
-    BITMAPINFO bitmap;
+struct Win32BitmapBuffer {
+    BITMAPINFO info;
+    uint32_t bytes_per_pixel;
+    uint32_t memory_stride;
+    void* memory;
+    size_t memory_size;
 };
 
+// should allocate one big memory block somewhere else
 static void
-win32ResizeBitmapBuffer(uint32_t width, uint32_t height)
+win32ResizeBitmapBuffer(Win32BitmapBuffer& buffer, uint32_t width, uint32_t height)
 {
-    BITMAPINFO bitmap_info {};
-    bitmap_info.bmiHeader.biWidth = width;
-    bitmap_info.bmiHeader.biHeight = -height;
-    bitmap_info.bmiHeader.biPlanes = 1;
-    bitmap_info.bmiHeader.biBitCount = 8;
-    bitmap_info.bmiHeader.biCompression = BI_RGB;
+    if (buffer.memory) {
+        VirtualFree(buffer.memory, 0, MEM_RELEASE);
+    }
 
-    bitmap_info.bmiHeader.biSize = sizeof(bitmap_info.bmiHeader);
+    buffer.bytes_per_pixel = 4;
+    buffer.memory_stride = width * buffer.bytes_per_pixel;
 
+    buffer.info.bmiHeader.biWidth = width;
+    buffer.info.bmiHeader.biHeight = -height;
+    buffer.info.bmiHeader.biPlanes = 1;
+    buffer.info.bmiHeader.biBitCount = 32;
+    buffer.info.bmiHeader.biCompression = BI_RGB;
+    buffer.info.bmiHeader.biSize = sizeof(buffer.info);
+
+    // maybe we could make allocation easier if we pre-rounded on the page boundry??
+    buffer.memory_size = buffer.info.bmiHeader.biWidth * buffer.info.bmiHeader.biHeight * buffer.bytes_per_pixel;
+    buffer.memory = VirtualAlloc(NULL, buffer.memory_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 }
 
 LRESULT CALLBACK
@@ -137,6 +151,8 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
 
     while (g_running) {
         // set up chip-8 stuff
+
+        Chip8 chip_8 {};
 
         MSG msg {};
         while (PeekMessageA(&msg, window_handle, 0, 0, PM_REMOVE)) {
