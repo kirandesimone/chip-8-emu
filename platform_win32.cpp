@@ -1,8 +1,9 @@
-#include "chip8.h"
+#include "chip8.cpp"
 
 #include <memory.h>
 #include <Windows.h>
 #include <wingdi.h>
+#include <winuser.h>
 
 static bool g_running {true};
 
@@ -33,7 +34,7 @@ win32PerfClockEnd(Win32PerfClock& clock)
     long long elapsed_ticks = clock.last_ticks.QuadPart - clock.start_ticks.QuadPart;
     float elapsed_seconds = ((float)elapsed_ticks) / clock.perf_freq.QuadPart;
 
-    while (elapsed_seconds < target_seconds_per_frame) {
+    while (elapsed_seconds < TARGET_SECONDS_PER_FRAME) {
         QueryPerformanceCounter(&clock.last_ticks);
         elapsed_ticks = clock.last_ticks.QuadPart - clock.start_ticks.QuadPart;
         elapsed_seconds = ((float)elapsed_ticks) / clock.perf_freq.QuadPart;
@@ -45,6 +46,8 @@ win32ReadRom(Chip8* chip_8, const char* rom_filename)
 {
     HANDLE rom_handle = CreateFile(rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     unsigned long err = GetLastError();
+
+    ASSERT(err == 0);
 
     LARGE_INTEGER file_size {};
     GetFileSizeEx(rom_handle, &file_size);
@@ -64,7 +67,7 @@ struct Win32BitmapBuffer {
 
 // should allocate one big memory block somewhere else
 static void
-win32ResizeBitmapBuffer(Win32BitmapBuffer& buffer, uint32_t width, uint32_t height)
+win32ResizeBitmapBuffer(Win32BitmapBuffer& buffer, int32_t width, int32_t height)
 {
     if (buffer.memory) {
         VirtualFree(buffer.memory, 0, MEM_RELEASE);
@@ -83,6 +86,22 @@ win32ResizeBitmapBuffer(Win32BitmapBuffer& buffer, uint32_t width, uint32_t heig
     // maybe we could make allocation easier if we pre-rounded on the page boundry??
     buffer.memory_size = buffer.info.bmiHeader.biWidth * buffer.info.bmiHeader.biHeight * buffer.bytes_per_pixel;
     buffer.memory = VirtualAlloc(NULL, buffer.memory_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+}
+
+static void
+win32DisplayBuffer(HDC device_context, Win32BitmapBuffer& buf)
+{
+    StretchDIBits(
+        device_context,
+        0, 0,                                                    // window x/y
+        buf.info.bmiHeader.biWidth, buf.info.bmiHeader.biHeight, // window width/height
+        0, 0,                                                    // src x/y
+        buf.info.bmiHeader.biWidth, buf.info.bmiHeader.biHeight, // src width/height
+        buf.memory,
+        &buf.info,
+        DIB_RGB_COLORS,
+        SRCCOPY
+    );
 }
 
 LRESULT CALLBACK
@@ -120,16 +139,13 @@ win32WindowProc(HWND window_handle, UINT msg_code, WPARAM wparam, LPARAM lparam)
 int WINAPI
 WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncmd_show)
 {
-    Win32PerfClock clock {};
-    win32PerfClockInit(clock);
-
     const char window_class_name[] = "Chip-8 Window";
 
     WNDCLASS window_class {};
     window_class.lpszClassName = window_class_name;
     window_class.hInstance = hinstance;
     window_class.lpfnWndProc = win32WindowProc;
-    window_class.style = CS_OWNDC | CS_HREDRAW | CS_VREDRAW;
+    window_class.style = CS_HREDRAW | CS_VREDRAW;
 
     ATOM window_id = RegisterClass(&window_class);
     if (window_id == 0) {
@@ -149,10 +165,20 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
         return 1;
     }
 
-    while (g_running) {
-        // set up chip-8 stuff
+    Win32PerfClock clock {};
+    win32PerfClockInit(clock);
 
-        Chip8 chip_8 {};
+    Chip8 chip_8 {};
+    chip8Init(chip_8);
+
+    win32ReadRom(&chip_8, "../IBM Logo.ch8");
+
+    Win32BitmapBuffer bitmap_buf {};
+    win32ResizeBitmapBuffer(bitmap_buf, CHIP8_BUFFER_WIDTH, CHIP8_BUFFER_HEIGHT);
+
+    win32PerfClockStart(clock);
+
+    while (g_running) {
 
         MSG msg {};
         while (PeekMessageA(&msg, window_handle, 0, 0, PM_REMOVE)) {
@@ -168,10 +194,17 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
                 DispatchMessage(&msg);
             }
             }
-
         }
 
+        uint16_t instruction = chip8FetchInstruction(chip_8);
+        chip8ExecInstruction(chip_8, instruction);
+        chip8DecreaseTimers(chip_8);
 
+        win32PerfClockEnd(clock);
+
+        HDC device_context = GetDC(window_handle);
+        win32DisplayBuffer(device_context, bitmap_buf);
+        ReleaseDC(window_handle, device_context);
     }
 
     return 0;

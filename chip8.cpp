@@ -1,37 +1,55 @@
 #include "chip8.h"
 
 static void
-drawGraphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
+chip8Init(Chip8& chip_8)
 {
-    unsigned char x = chip_8.vregisters[vx] % graphics_buffer_width;
-    unsigned char y = chip_8.vregisters[vy] % graphics_buffer_height;
+    // TODO: need to init CHIP-8 with stuff still
+    chip_8.pc = PROGRAM_BASE;
+
+    memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
+}
+
+static inline void
+chip8DecreaseTimers(Chip8& chip_8)
+{
+    chip_8.delay_timer--;
+    chip_8.sound_timer--;
+}
+
+static void
+chip8WriteToBuffer(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
+{
+    unsigned char x = chip_8.vregisters[vx] % CHIP8_BUFFER_WIDTH;
+    unsigned char y = chip_8.vregisters[vy] % CHIP8_BUFFER_HEIGHT;
     chip_8.vregisters[VF] = 0;
 
     // the math aint mathin
     for (unsigned char row {}; row < n; ++row) {
         unsigned char sprite_row_data = chip_8.memory[chip_8.i + row];
-        for (uint8_t col {}; col < 8; ++col) {
+
+        for (uint8_t col {}; col < SPRITE_LEN; ++col) {
             uint8_t pixel = sprite_row_data >> (7 - col) & 1;
             int buffer_pixel_position = (y * row) + (x * col);
-            if (pixel && chip_8.graphics[buffer_pixel_position]) {
-                chip_8.graphics[buffer_pixel_position] = 0;
+
+            if (pixel && chip_8.buffer[buffer_pixel_position]) {
+                chip_8.buffer[buffer_pixel_position] = 0;
                 chip_8.vregisters[VF] = 1;
             }
             else {
-                chip_8.graphics[buffer_pixel_position] = 1;
+                chip_8.buffer[buffer_pixel_position] = 1;
             }
 
             x += 1;
-            if (x >= graphics_buffer_width) break;
+            if (x >= CHIP8_BUFFER_WIDTH) break;
         }
 
         y += 1;
-        if (y >= graphics_buffer_height) break;
+        if (y >= CHIP8_BUFFER_HEIGHT) break;
     }
 }
 
 static inline uint16_t
-fetchInstruction(Chip8& chip_8)
+chip8FetchInstruction(Chip8& chip_8)
 {
     unsigned short instruction = chip_8.memory[chip_8.pc++] << INSTRUCTION_SHIFT;
     instruction |= chip_8.memory[chip_8.pc++];
@@ -40,7 +58,7 @@ fetchInstruction(Chip8& chip_8)
 }
 
 static void
-decodeExecInstruction(Chip8& chip_8, unsigned short instruction)
+chip8ExecInstruction(Chip8& chip_8, unsigned short instruction)
 {
     // should add constants for each shift number
     unsigned short op = (instruction >> 12) & 0xF;
@@ -54,7 +72,7 @@ decodeExecInstruction(Chip8& chip_8, unsigned short instruction)
     {
     case CLS_RET:
     {
-        memset((void *)chip_8.graphics, 0, sizeof(chip_8.graphics));
+        memset((void *)chip_8.buffer, 0, sizeof(chip_8.buffer));
     } break;
     case JMP:
     {
@@ -74,18 +92,9 @@ decodeExecInstruction(Chip8& chip_8, unsigned short instruction)
     } break;
     case DRAW:
     {
-        drawGraphics(chip_8, reg1, reg2, imm4);
+        chip8WriteToBuffer(chip_8, reg1, reg2, imm4);
     } break;
     default:
         break;
     }
-}
-
-static void
-chip8Init(Chip8& chip_8)
-{
-    // TODO: need to init CHIP-8 with stuff still
-    chip_8.pc = PROGRAM_BASE;
-
-    memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
 }

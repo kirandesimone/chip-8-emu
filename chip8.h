@@ -28,6 +28,7 @@
 #define PROGRAM_BASE 0x200 // byte 512
 #define FONT_BASE 0x50
 #define FONT_END 0x9F
+#define SPRITE_LEN 8 // a sprite is 8bits long
 
 // REGISTERS
 #define VF 15
@@ -59,16 +60,13 @@ constexpr unsigned char font[] = {
     0xF0, 0x80, 0xF0, 0x80, 0x80  // F
 };
 
-constexpr float target_seconds_per_frame = 1 / 60.0f;
-constexpr int instructions_per_second {700};
-constexpr int target_instructions_per_frame {instructions_per_second / 60}; // game speed
-constexpr int graphics_buffer_height {64};
-constexpr int graphics_buffer_width {32};
+constexpr float TARGET_SECONDS_PER_FRAME = 1 / 60.0f;
+constexpr int INSTRUCTIONS_PER_SECOND {700};
+constexpr int TARGET_INSTRUCTIONS_PER_FRAME {INSTRUCTIONS_PER_SECOND / 60}; // game speed
+constexpr int CHIP8_BUFFER_HEIGHT {64};
+constexpr int CHIP8_BUFFER_WIDTH {32};
 
 struct Chip8 {
-    unsigned long long perf_freq {};
-    unsigned long long perf_clock {};
-
     unsigned char memory[MEMORY_SIZE] {};
 
     unsigned char delay_timer {}; // time register 1
@@ -79,14 +77,15 @@ struct Chip8 {
     unsigned short sp {}; // stack pointer
 
     unsigned char keypad[16] {};
-    unsigned char graphics[graphics_buffer_height * graphics_buffer_width] {};
+    unsigned char buffer[CHIP8_BUFFER_HEIGHT * CHIP8_BUFFER_WIDTH] {};
 
     // General Purpose Registers
     unsigned char vregisters[16] {};
 };
 
-static inline uint16_t fetchInstruction(Chip8 &chip_8);
+static inline uint16_t chip8FetchInstruction(Chip8 &chip_8);
+static inline void chip8DecreaseTimers(Chip8& chip_8);
 
-static void drawGraphics(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n);
-static void decodeExecInstruction(Chip8& chip_8, unsigned short instruction);
-static void chip8Init(Chip8& chip8);
+static void chip8WriteToBuffer(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n);
+static void chip8ExecInstruction(Chip8& chip_8, unsigned short instruction);
+static void chip8Init(Chip8& chip_8);
