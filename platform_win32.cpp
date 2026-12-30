@@ -5,6 +5,11 @@
 #include <wingdi.h>
 #include <winuser.h>
 
+#define TERMINAL_GREEN_R 0x18
+#define TERMINAL_GREEN_G 0xE6
+#define TERMINAL_GREEN_B 0x99
+#define BLACK 0x0
+
 static bool g_running {true};
 
 struct Win32PerfClock {
@@ -42,9 +47,10 @@ win32PerfClockEnd(Win32PerfClock& clock)
 }
 
 static void
-win32ReadRom(Chip8* chip_8, const char* rom_filename)
+win32ReadRom(Chip8* chip8, const char* rom_filename)
 {
-    HANDLE rom_handle = CreateFile(rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE rom_handle = CreateFile(
+        rom_filename, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     unsigned long err = GetLastError();
 
     ASSERT(err == 0);
@@ -53,7 +59,7 @@ win32ReadRom(Chip8* chip_8, const char* rom_filename)
     GetFileSizeEx(rom_handle, &file_size);
 
     unsigned long bytes_read {};
-    ReadFile(rom_handle, (void *)(chip_8->memory + PROGRAM_BASE),
+    ReadFile(rom_handle, (void *)(chip8->memory + PROGRAM_BASE),
         (unsigned long)file_size.QuadPart, &bytes_read, NULL);
 }
 
@@ -86,6 +92,31 @@ win32ResizeBitmapBuffer(Win32BitmapBuffer& buffer, int32_t width, int32_t height
     // maybe we could make allocation easier if we pre-rounded on the page boundry??
     buffer.memory_size = buffer.info.bmiHeader.biWidth * buffer.info.bmiHeader.biHeight * buffer.bytes_per_pixel;
     buffer.memory = VirtualAlloc(NULL, buffer.memory_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+}
+
+static void
+win32TranslateBuffers(Win32BitmapBuffer& bitmap_buf, unsigned char* chip8_buf)
+{
+    unsigned char* bitmap_mem_row = (unsigned char*)bitmap_buf.memory;
+
+    for (uint32_t chip8_y {}; chip8_y < CHIP8_BUFFER_HEIGHT; ++chip8_y) {
+        uint32_t chip8_col_index = chip8_y * CHIP8_BUFFER_WIDTH;
+
+        for (uint32_t chip8_x {}; chip8_x < CHIP8_BUFFER_WIDTH; ++chip8_x) {
+            uint32_t* pixel = (uint32_t*)bitmap_mem_row;
+
+            if (chip8_buf[chip8_col_index + chip8_x] == 1) {
+                *pixel = (uint32_t)TERMINAL_GREEN_B << 24;
+                *pixel |= ((uint32_t)TERMINAL_GREEN_G << 16);
+                *pixel |= ((uint32_t)TERMINAL_GREEN_R);
+            }
+            else {
+                *pixel = BLACK;
+            }
+
+            bitmap_mem_row += bitmap_buf.bytes_per_pixel;
+        }
+    }
 }
 
 static void
@@ -168,19 +199,18 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
     Win32PerfClock clock {};
     win32PerfClockInit(clock);
 
-    Chip8 chip_8 {};
-    chip8Init(chip_8);
-
-    win32ReadRom(&chip_8, "../IBM Logo.ch8");
-
     Win32BitmapBuffer bitmap_buf {};
     win32ResizeBitmapBuffer(bitmap_buf, CHIP8_BUFFER_WIDTH, CHIP8_BUFFER_HEIGHT);
 
+    Chip8 chip8 {};
+    chip8Init(chip8);
+
+    win32ReadRom(&chip8, "../IBM Logo.ch8");
     win32PerfClockStart(clock);
 
     while (g_running) {
-
         MSG msg {};
+
         while (PeekMessageA(&msg, window_handle, 0, 0, PM_REMOVE)) {
             switch (msg.message)
             {
@@ -196,10 +226,15 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
             }
         }
 
-        uint16_t instruction = chip8FetchInstruction(chip_8);
-        chip8ExecInstruction(chip_8, instruction);
-        chip8DecreaseTimers(chip_8);
+        uint32_t instruction_count {};
+        while (instruction_count < TARGET_INSTRUCTIONS_PER_FRAME) {
+            uint16_t instruction = chip8FetchInstruction(chip8);
+            chip8ExecInstruction(chip8, instruction);
+            chip8DecreaseTimers(chip8);
+            instruction_count++;
+        }
 
+        win32TranslateBuffers(bitmap_buf, chip8.buffer);
         win32PerfClockEnd(clock);
 
         HDC device_context = GetDC(window_handle);

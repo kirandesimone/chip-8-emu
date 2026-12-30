@@ -1,42 +1,42 @@
 #include "chip8.h"
 
 static void
-chip8Init(Chip8& chip_8)
+chip8Init(Chip8& chip8)
 {
     // TODO: need to init CHIP-8 with stuff still
-    chip_8.pc = PROGRAM_BASE;
-
-    memcpy((void*)(chip_8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
+    chip8.pc = PROGRAM_BASE;
+    memcpy((void*)(chip8.memory + FONT_BASE), (void*)font, ARRAY_LEN(font));
+    memset((void*)chip8.buffer, 0, CHIP8_BUFFER_WIDTH * CHIP8_BUFFER_HEIGHT);
 }
 
 static inline void
-chip8DecreaseTimers(Chip8& chip_8)
+chip8DecreaseTimers(Chip8& chip8)
 {
-    chip_8.delay_timer--;
-    chip_8.sound_timer--;
+    chip8.delay_timer--;
+    chip8.sound_timer--;
 }
 
 static void
-chip8WriteToBuffer(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned char n)
+chip8WriteToBuffer(Chip8& chip8, unsigned char vx, unsigned char vy, unsigned char n)
 {
-    unsigned char x = chip_8.vregisters[vx] % CHIP8_BUFFER_WIDTH;
-    unsigned char y = chip_8.vregisters[vy] % CHIP8_BUFFER_HEIGHT;
-    chip_8.vregisters[VF] = 0;
+    unsigned char x = chip8.vregisters[vx] % CHIP8_BUFFER_WIDTH;
+    unsigned char y = chip8.vregisters[vy] % CHIP8_BUFFER_HEIGHT;
+    chip8.vregisters[VF] = 0;
 
     // the math aint mathin
-    for (unsigned char row {}; row < n; ++row) {
-        unsigned char sprite_row_data = chip_8.memory[chip_8.i + row];
+    for (uint8_t row {}; row < n; ++row) {
+        uint8_t sprite = chip8.memory[chip8.i + row];
 
         for (uint8_t col {}; col < SPRITE_LEN; ++col) {
-            uint8_t pixel = sprite_row_data >> (7 - col) & 1;
-            int buffer_pixel_position = (y * row) + (x * col);
+            uint8_t pixel = sprite >> (7 - col) & 1;
+            int pixel_index = CHIP8_BUFFER_WIDTH * y + x;
 
-            if (pixel && chip_8.buffer[buffer_pixel_position]) {
-                chip_8.buffer[buffer_pixel_position] = 0;
-                chip_8.vregisters[VF] = 1;
+            if (pixel && chip8.buffer[pixel_index]) {
+                chip8.buffer[pixel_index] = 0;
+                chip8.vregisters[VF] = 1;
             }
             else {
-                chip_8.buffer[buffer_pixel_position] = 1;
+                chip8.buffer[pixel_index] = 1;
             }
 
             x += 1;
@@ -49,16 +49,16 @@ chip8WriteToBuffer(Chip8& chip_8, unsigned char vx, unsigned char vy, unsigned c
 }
 
 static inline uint16_t
-chip8FetchInstruction(Chip8& chip_8)
+chip8FetchInstruction(Chip8& chip8)
 {
-    unsigned short instruction = chip_8.memory[chip_8.pc++] << INSTRUCTION_SHIFT;
-    instruction |= chip_8.memory[chip_8.pc++];
+    unsigned short instruction = chip8.memory[chip8.pc++] << INSTRUCTION_SHIFT;
+    instruction |= chip8.memory[chip8.pc++];
 
     return instruction;
 }
 
 static void
-chip8ExecInstruction(Chip8& chip_8, unsigned short instruction)
+chip8ExecInstruction(Chip8& chip8, unsigned short instruction)
 {
     // should add constants for each shift number
     unsigned short op = (instruction >> 12) & 0xF;
@@ -72,27 +72,27 @@ chip8ExecInstruction(Chip8& chip_8, unsigned short instruction)
     {
     case CLS_RET:
     {
-        memset((void *)chip_8.buffer, 0, sizeof(chip_8.buffer));
+        memset((void *)chip8.buffer, 0, sizeof(chip8.buffer));
     } break;
     case JMP:
     {
-        chip_8.pc = addr;
+        chip8.pc = addr;
     } break;
     case SET_REG:
     {
-        chip_8.vregisters[reg1] = imm8;
+        chip8.vregisters[reg1] = imm8;
     } break;
     case ADD:
     {
-        chip_8.vregisters[reg1] += imm8;
+        chip8.vregisters[reg1] += imm8;
     } break;
     case SET_I:
     {
-        chip_8.i = addr;
+        chip8.i = addr;
     } break;
     case DRAW:
     {
-        chip8WriteToBuffer(chip_8, reg1, reg2, imm4);
+        chip8WriteToBuffer(chip8, reg1, reg2, imm4);
     } break;
     default:
         break;

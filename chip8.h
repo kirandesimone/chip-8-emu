@@ -34,12 +34,12 @@
 #define VF 15
 
 #define INSTRUCTION_SHIFT 8
-#define CLS_RET 0x00
-#define JMP 0x01
-#define SET_REG 0x06
-#define ADD 0x07
-#define SET_I 0x0A
-#define DRAW 0x0D
+#define CLS_RET 0x0
+#define JMP 0x1
+#define SET_REG 0x6
+#define SET_I 0xA
+#define ADD 0x7
+#define DRAW 0xD
 
 constexpr unsigned char font[] = {
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -65,22 +65,23 @@ constexpr int INSTRUCTIONS_PER_SECOND {700};
 constexpr int TARGET_INSTRUCTIONS_PER_FRAME {INSTRUCTIONS_PER_SECOND / 60}; // game speed
 constexpr int CHIP8_BUFFER_HEIGHT {64};
 constexpr int CHIP8_BUFFER_WIDTH {32};
+constexpr int CHIP8_BUFFER_SIZE {CHIP8_BUFFER_WIDTH * CHIP8_BUFFER_HEIGHT};
 
 struct Chip8 {
-    unsigned char memory[MEMORY_SIZE] {};
+    unsigned char memory[MEMORY_SIZE];
 
-    unsigned char delay_timer {}; // time register 1
-    unsigned char sound_timer {}; // time register 2
+    unsigned char delay_timer; // time register 1
+    unsigned char sound_timer; // time register 2
 
-    unsigned short i {};  // index register
-    unsigned short pc {}; // program counter
-    unsigned short sp {}; // stack pointer
+    unsigned short i;  // index register
+    unsigned short pc; // program counter
+    unsigned short sp; // stack pointer
 
-    unsigned char keypad[16] {};
-    unsigned char buffer[CHIP8_BUFFER_HEIGHT * CHIP8_BUFFER_WIDTH] {};
+    unsigned char keypad[16];
+    unsigned char buffer[CHIP8_BUFFER_SIZE];
 
     // General Purpose Registers
-    unsigned char vregisters[16] {};
+    unsigned char vregisters[16];
 };
 
 static inline uint16_t chip8FetchInstruction(Chip8 &chip_8);
