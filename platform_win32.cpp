@@ -66,10 +66,14 @@ win32ReadRom(Chip8* chip8, const char* rom_filename)
 struct Win32BitmapBuffer {
     BITMAPINFO info;
     uint32_t bytes_per_pixel;
+    int32_t width;
+    int32_t height;
     uint32_t memory_stride;
     void* memory;
     size_t memory_size;
 };
+
+Win32BitmapBuffer g_bitmap_buf {};
 
 // should allocate one big memory block somewhere else
 static void
@@ -79,18 +83,20 @@ win32ResizeBitmapBuffer(Win32BitmapBuffer& buffer, int32_t width, int32_t height
         VirtualFree(buffer.memory, 0, MEM_RELEASE);
     }
 
+    buffer.width = width;
+    buffer.height = height;
     buffer.bytes_per_pixel = 4;
     buffer.memory_stride = width * buffer.bytes_per_pixel;
 
-    buffer.info.bmiHeader.biWidth = width;
-    buffer.info.bmiHeader.biHeight = -height;
+    buffer.info.bmiHeader.biWidth = buffer.width;
+    buffer.info.bmiHeader.biHeight = -buffer.height;
     buffer.info.bmiHeader.biPlanes = 1;
     buffer.info.bmiHeader.biBitCount = 32;
     buffer.info.bmiHeader.biCompression = BI_RGB;
     buffer.info.bmiHeader.biSize = sizeof(buffer.info);
 
     // maybe we could make allocation easier if we pre-rounded on the page boundry??
-    buffer.memory_size = buffer.info.bmiHeader.biWidth * buffer.info.bmiHeader.biHeight * buffer.bytes_per_pixel;
+    buffer.memory_size = buffer.width * buffer.height * buffer.bytes_per_pixel;
     buffer.memory = VirtualAlloc(NULL, buffer.memory_size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 }
 
@@ -106,9 +112,9 @@ win32TranslateBuffers(Win32BitmapBuffer& bitmap_buf, unsigned char* chip8_buf)
             uint32_t* pixel = (uint32_t*)bitmap_mem_row;
 
             if (chip8_buf[chip8_col_index + chip8_x] == 1) {
-                *pixel = (uint32_t)TERMINAL_GREEN_B << 24;
-                *pixel |= ((uint32_t)TERMINAL_GREEN_G << 16);
-                *pixel |= ((uint32_t)TERMINAL_GREEN_R);
+                *pixel = (uint32_t)TERMINAL_GREEN_R << 16;
+                *pixel |= ((uint32_t)TERMINAL_GREEN_G << 8);
+                *pixel |= ((uint32_t)TERMINAL_GREEN_B);
             }
             else {
                 *pixel = BLACK;
@@ -125,9 +131,9 @@ win32DisplayBuffer(HDC device_context, Win32BitmapBuffer& buf)
     StretchDIBits(
         device_context,
         0, 0,                                                    // window x/y
-        buf.info.bmiHeader.biWidth, buf.info.bmiHeader.biHeight, // window width/height
+        buf.width, buf.height, // window width/height
         0, 0,                                                    // src x/y
-        buf.info.bmiHeader.biWidth, buf.info.bmiHeader.biHeight, // src width/height
+        buf.width, buf.height, // src width/height
         buf.memory,
         &buf.info,
         DIB_RGB_COLORS,
@@ -148,14 +154,14 @@ win32WindowProc(HWND window_handle, UINT msg_code, WPARAM wparam, LPARAM lparam)
     case WM_CLOSE:
     {
         g_running = false;
-    }
+    } break;
     case WM_PAINT:
     {
         PAINTSTRUCT ps {};
         HDC device_context = BeginPaint(window_handle, &ps);
         uint32_t update_width = ps.rcPaint.right - ps.rcPaint.left;
         uint32_t update_height = ps.rcPaint.bottom - ps.rcPaint.top;
-        FillRect(device_context, &ps.rcPaint, (HBRUSH)(COLOR_BACKGROUND + 1));
+        win32DisplayBuffer(device_context, g_bitmap_buf);
         EndPaint(window_handle, &ps);
     } break;
     default:
@@ -199,8 +205,7 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
     Win32PerfClock clock {};
     win32PerfClockInit(clock);
 
-    Win32BitmapBuffer bitmap_buf {};
-    win32ResizeBitmapBuffer(bitmap_buf, CHIP8_BUFFER_WIDTH, CHIP8_BUFFER_HEIGHT);
+    win32ResizeBitmapBuffer(g_bitmap_buf, CHIP8_BUFFER_WIDTH, CHIP8_BUFFER_HEIGHT);
 
     Chip8 chip8 {};
     chip8Init(chip8);
@@ -230,15 +235,15 @@ WinMain(HINSTANCE hinstance, HINSTANCE hprev_instance, PSTR ip_cmd_line, int ncm
         while (instruction_count < TARGET_INSTRUCTIONS_PER_FRAME) {
             uint16_t instruction = chip8FetchInstruction(chip8);
             chip8ExecInstruction(chip8, instruction);
-            chip8DecreaseTimers(chip8);
             instruction_count++;
         }
 
-        win32TranslateBuffers(bitmap_buf, chip8.buffer);
+        chip8DecreaseTimers(chip8);
+        win32TranslateBuffers(g_bitmap_buf, chip8.buffer);
         win32PerfClockEnd(clock);
 
         HDC device_context = GetDC(window_handle);
-        win32DisplayBuffer(device_context, bitmap_buf);
+        win32DisplayBuffer(device_context, g_bitmap_buf);
         ReleaseDC(window_handle, device_context);
     }
 
